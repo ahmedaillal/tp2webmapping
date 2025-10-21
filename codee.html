@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Carte du Campus IAV Hassan II</title>
+
+  <!-- Import Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="populationregion.geojson"></script>
+
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #map { height: 100%; width: 100%; }
+
+    .popup-img {
+      width: 220px;
+      border-radius: 10px;
+      margin-top: 5px;
+    }
+
+    .legend {
+      line-height: 18px;
+      color: #555;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 8px;
+      border-radius: 5px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+    }
+    .legend i {
+      width: 18px;
+      height: 18px;
+      float: left;
+      margin-right: 8px;
+      opacity: 0.9;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="map"></div>
+
+  <script>
+    // 🗺️ Initialisation de la carte centrée sur le Maroc
+    const map = L.map('map').setView([31.5, -7.5], 6);
+
+    // Fond de carte satellite (Esri)
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: '© Esri, Maxar, Earthstar Geographics'
+    }).addTo(map);
+
+    // 🎨 Fonction de couleurs selon les intervalles du SLD (champ "Marocains")
+    function getColor(d) {
+      return d <= 1696908 ? '#00204d' :     // 214119 - 1 696 908
+             d <= 3179697 ? '#414d6b' :     // 1 696 908 - 3 179 697
+             d <= 4662487 ? '#7d7c78' :     // 3 179 697 - 4 662 487
+             d <= 6145276 ? '#beaf6f' :     // 4 662 487 - 6 145 276
+                            '#ffea46';      // 6 145 276 - 7 628 065
+    }
+
+    // Style appliqué à chaque région
+    function style(feature) {
+      return {
+        fillColor: getColor(feature.properties[" Marocains"]),
+        weight: 1,
+        opacity: 1,
+        color: 'white',
+        dashArray: '3',
+        fillOpacity: 0.7
+      };
+    }
+
+    // --- Chargement du GeoJSON et affichage des régions ---
+    L.geoJSON(maroc, {
+      style: style,
+      onEachFeature: function (feature, layer) {
+        const nom = feature.properties.nom_region || "Région inconnue";
+        const pop = feature.properties[" Marocains"] || "Inconnue";
+        layer.bindPopup(`<b>${nom}</b><br>Population (Marocains) : ${pop.toLocaleString('fr-FR')}`);
+      }
+    }).addTo(map);
+
+    // --- Polygone du Campus IAV ---
+    const campusCoords = [
+      [33.98183397267651, -6.863960680253355],
+      [33.980837557743065, -6.862501558571109],
+      [33.98042831251175, -6.858639177647518],
+      [33.973079356231906, -6.864990648519572],
+      [33.970178745858334, -6.866363939514628]
+    ];
+
+    const campusPolygon = L.polygon(campusCoords, {
+      color: 'blue',
+      fillColor: '#3388ff',
+      fillOpacity: 0.3,
+      weight: 2
+    }).addTo(map);
+    campusPolygon.bindPopup("<b>Campus IAV Hassan II</b>");
+
+    // --- Points avec images ---
+    const points = [
+      {
+        name: "ACSA",
+        coords: [33.977018470106685, -6.863644500316805],
+        img: "acsa.png"
+      },
+      {
+        name: "Pôle Digital de l’Agriculture",
+        coords: [33.97710162226882, -6.866177543505037],
+        img: "pole_digital.png"
+      }
+    ];
+
+    points.forEach(pt => {
+      const popupContent = `
+        <b>${pt.name}</b><br>
+        <img src="${pt.img}" alt="${pt.name}" class="popup-img">
+      `;
+      L.marker(pt.coords).addTo(map).bindPopup(popupContent);
+    });
+
+    // --- Légende cohérente avec les classes SLD ---
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function (map) {
+      const div = L.DomUtil.create('div', 'legend');
+      const grades = [
+        [214119, 1696908, '#00204d'],
+        [1696908, 3179697, '#414d6b'],
+        [3179697, 4662487, '#7d7c78'],
+        [4662487, 6145276, '#beaf6f'],
+        [6145276, 7628065, '#ffea46']
+      ];
+      div.innerHTML = '<b>Population (Marocains)</b><br>';
+      grades.forEach(([min, max, color]) => {
+        div.innerHTML +=
+          `<i style="background:${color}"></i> ${min.toLocaleString()} – ${max.toLocaleString()}<br>`;
+      });
+      return div;
+    };
+    legend.addTo(map);
+
+    // Ajuster la vue pour bien voir tout le Maroc
+    map.fitBounds([
+      [27.5, -13.5],
+      [36.5, -0.5]
+    ]);
+  </script>
+</body>
+</html>
